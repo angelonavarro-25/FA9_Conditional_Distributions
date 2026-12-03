@@ -1,0 +1,427 @@
+---
+title: "FA9"
+author: "Angelo M. Navarro"
+date: "2026-11-27"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+# Title
+
+## Introduction
+
+# Dataset Descriptions
+
+In this assessment, I used two datasets sourced from kaggle.com.
+
+```{r}
+Test_Scores <- read.csv("C:/Users/Angelo/OneDrive/Documents/APM1110_2627/Prob FA9/stud_perf_exam.csv")
+View(Test_Scores)
+```
+
+In Part 3, I used this dataset by Kaggle user Sandipani Tribedi wherein 1000 students' demographic variables are juxtaposed with their Math, Reading, and Writing test scores. For simplicity's sake, I only analysed the **Writing & Math** test scores as the Discrete Random Variables.
+
+```{r}
+MarathonData <- read.csv("C:/Users/Angelo/OneDrive/Documents/APM1110_2627/Prob FA9/MarathonData.csv")
+View(MarathonData)
+```
+
+In Parts 1 & 4, I used this dataset by Kaggle user Andrea Girardi. This dataset contains 87 observations on marathoners' demographic and training history collected with **Garmin** and **Strava**. Also with simplicity in mind, I only used **km4week & Marathon Time** data as my Continuous Random Variables.
+
+
+# Part 1. Stochastic Independence
+Let the random variable X be km4week and random variable Y be Marathon Time
+
+### a) Describe the two random variables and explain how they are measured or generated.
+
+These data were collected using Garmin watches and the Strava app.
+
+The variable "km4week" is the total number of kilometers run in the last 4 weeks before the marathon, marathon included, divided by four. So if the marathoner's data shows "31.40", the actual amount of kilometers run by them in four weeks is 125.6.
+
+The variable "Marathon Time" is, of course, the total time taken to finish the marathon in hours.
+
+### b) Examine the relationship between the two variables using an appropriate numerical or graphical approach.
+
+We'll use a numerical approach to examine the relationship between X and Y.
+
+Extracting the two variables from the Marathon dataset, we get:
+
+```{r}
+Distance_Ran_4_Weeks <- 4 * MarathonData$km4week
+Marathon_Time <- MarathonData$MarathonTime
+```
+
+
+```{r}
+library(stats)
+scatter.smooth(Distance_Ran_4_Weeks, Marathon_Time, xlab = "Distance Ran in 4 Weeks (km)", ylab = "Time to Finish Marathon (hours)")
+```
+
+Here, we can see the trend that the greater the distance ran in this time period, the less time it took for the marathoners to finish.
+
+Let's get the **Pearson Correlation Coefficient** (r) to get a better idea of the relationship between X and Y.
+```{r}
+cor.list <- cor.test(Distance_Ran_4_Weeks, Marathon_Time)
+correlation_coefficient <- cor.list$estimate
+correlation_coefficient
+```
+Our r = -0.607, therefore there is a strong negative relationship between X and Y.
+
+### c) Evaluate whether the two variables can reasonably be considered independent.
+**Joint Distribution:**
+We use a Kernel Density Estimate to construct the joint distribution of the two continuous variables.
+```{r}
+library(MASS)
+library(graphics)
+n <- 60
+KDE <- kde2d(Distance_Ran_4_Weeks, Marathon_Time, n = n, h = c(bandwidth.nrd(Distance_Ran_4_Weeks), bandwidth.nrd(Marathon_Time)))
+contour(KDE, xlab = "Distance Ran in 4 Weeks (km)", ylab = "Time to Finish Marathon (hours)", main = "Joint Density f(x, y)")
+filled.contour(KDE)
+```
+
+Let's construct a data frame for our joint distribution to export it into a csv file for data visualization in LaTex:
+```{r}
+joint_prob <- data.frame(Distance_Ran_4_Weeks, Marathon_Time)
+write.csv(joint_prob, "joint_prob.csv")
+
+out <- expand.grid(x = KDE$x, y = KDE$y)
+out$z <- as.vector(KDE$z)
+write.table(out, "kde.dat", row.names = FALSE, quote = FALSE)
+```
+
+Here is our Joint PDF Surface
+```{r}
+library(knitr)
+include_graphics("C:/Users/Angelo/OneDrive/Documents/APM1110_2627/Prob FA9/Joint_PDF_Surface.png")
+```
+
+
+**Marginal Distribution:**
+```{r}
+fx <- density(Distance_Ran_4_Weeks)
+fy <- density(Marathon_Time)
+
+par(mfrow = c(1, 2))
+plot(fx, main = "f_X(x): Distance ran in 4 Weeks")
+plot(fy, main = "f_Y(y): Marathon Time")
+```
+
+We get the product of the marginals on the same grid with %o%:
+```{r}
+bw_x <- bandwidth.nrd(Distance_Ran_4_Weeks)
+bw_y <- bandwidth.nrd(Marathon_Time)
+
+fx_g <- density(Distance_Ran_4_Weeks, bw = bw_x, n = n, from = min(KDE$x), to = max(KDE$x))
+fy_g <- density(Marathon_Time, bw = bw_y, n = n, from = min(KDE$y), to = max(KDE$y))
+
+prod_z <- fx_g$y %o% fy_g$y
+
+par(mfrow = c(1, 2))
+contour(KDE$x, KDE$y, KDE$z,  main = "Joint f(x,y)")
+contour(KDE$x, KDE$y, prod_z, main = "f_X(x) f_Y(y)")
+```
+
+Now, to get the relative max difference:
+```{r}
+max(abs(KDE$z - prod_z)) / max(KDE$z)
+```
+
+**Conclusion: The variables are not independent.**
+
+If the variables were independent, the two contour lines would be be similar and the ratio computed above would be zero.
+
+### d) Discuss your findings in relation to the factorization criterion for independence:
+
+According to the factorization criterion for independence, f_X,Y(x,y) (the joint density given by the KDE) should be equal to the product of f_X(x) and f_Y(y) for all (x,y) (the variable prod_z from the prior item).
+
+Let's compare f_X,Y(x,y) with the product of f_X(x) and f_Y(y).
+```{r}
+head(KDE$z)
+head(prod_z)
+```
+
+There is an inequality when plugging into the factorization criterion for independence, which confirms our conclusion that the variables are not independent.
+
+# Part 2. Sums of Independent Random Variables
+### a) Specify the probability distributions of X and Y , including their parameters.
+
+- Let X~Normal(E[X] = 10, sd = 2), Var(X) = 4
+- Let Y~Exponential(lambda = 0.5) E[Y] = 1/lambda = 2, Var(Y) = 1/(lambda)^2 = 4
+
+### b) Generate at least 5,000 observations from each distribution using R, ensuring that the variables are generated independently.
+
+```{r}
+set.seed(125)
+n <- 5000
+
+X <- rnorm(n, mean = 10, sd = 2)
+Y <- rexp(n, rate = 0.5)
+```
+
+### c) Construct the random variable: S = X + Y
+Let's construct S and visualize with a histogram
+```{r}
+S <- X + Y
+
+hist(S, breaks = 50, freq = FALSE, col = "lightblue",
+     main = "Distribution of S = X + Y", xlab = "S")
+lines(density(S), col = "red", lwd = 2)
+```
+
+### d) Calculate and compare the theoretical and simulated expected values and variances of S.
+The theoretical mean is simply E[X+Y] = E[X] + E[Y], likewise Var(X+Y) = Var(X) + Var(Y)
+```{r}
+Theo_Mean <- 10 + 2
+Theo_Var <- 4 + 4
+```
+
+Now for the simulated values:
+```{r}
+mean(S)
+var(S)
+```
+
+Both simulated values are close to the theoretical values derived from the properties of sums of independent random variables. The results do corroborate these properties.
+
+Let's check the percent error to be more particular.
+```{r}
+PE_Mean <- abs(mean(S) - Theo_Mean) / Theo_Mean * 100
+PE_Var <- abs(var(S) - Theo_Var) / Theo_Var * 100
+PE_Mean
+PE_Var
+```
+Both percent errors are under 0.5%, so the results are conclusive.
+
+# Part 3. Conditional Distributions – Discrete Case
+
+### a) Construct the joint probability distribution of X and Y.
+
+Let's create three levels from the students' scores:
+- *High* ranges from 80-100
+- *Med* ranges from 60-79
+- *Low* is 59 below
+
+Now let's make subsets of our data based on these levels: (X is Writing Scores, Y is Math Scores)
+```{r}
+Writing <- Test_Scores$writing.score
+Math <- Test_Scores$math.score
+MW_Scores <- data.frame(Math, Writing)
+
+# joint distributions (high writing scores)
+both_high <- subset(MW_Scores, MW_Scores$Math > 79 & MW_Scores$Writing > 79)
+med_m_high_w <- subset(MW_Scores, MW_Scores$Math < 80 & MW_Scores$Math > 59 & MW_Scores$Writing > 79)
+low_m_high_w <- subset(MW_Scores, MW_Scores$Math < 60 & MW_Scores$Writing > 79)
+
+# joint distributions (med writing scores)
+high_m_med_w <- subset(MW_Scores, MW_Scores$Math > 79 & MW_Scores$Writing < 80 & MW_Scores$Writing > 59)
+both_med <- subset(MW_Scores, MW_Scores$Math < 80 & MW_Scores$Math > 59 & MW_Scores$Writing < 80 & MW_Scores$Writing > 59)
+low_m_med_w <- subset(MW_Scores, MW_Scores$Math < 60 & MW_Scores$Writing < 80 & MW_Scores$Writing > 59)
+
+# joint distributions (low writing scores)
+high_m_low_w <- subset(MW_Scores, MW_Scores$Math > 79 & MW_Scores$Writing < 60)
+med_m_low_w <- subset(MW_Scores, MW_Scores$Math < 80 & MW_Scores$Math > 59 & MW_Scores$Writing < 60)
+both_low <- subset(MW_Scores, MW_Scores$Math < 60 & MW_Scores$Writing < 60)
+```
+
+From here, we can construct a joint distribution:
+```{r}
+High_Math_Scores <- c(nrow(both_high), nrow(high_m_med_w), nrow(high_m_low_w))
+Med_Math_Scores <- c(nrow(med_m_high_w), nrow(both_med), nrow(med_m_low_w))
+Low_Math_Scores <- c(nrow(low_m_high_w), nrow(low_m_med_w), nrow(both_low))
+
+discrete_joint <- data.frame(High_Math_Scores, Med_Math_Scores, Low_Math_Scores, row.names = c("High Writing Scores", "Med Writing Scores", "Low Writing Scores"))
+```
+
+By law of total probability, let's divide the entire joint distribution by 1000 (the total amount of observations) so that P(X, Y) has a total probability of 1.
+```{r}
+final_discrete_joint <- discrete_joint / 1000
+final_discrete_joint
+```
+
+### b) Obtain the marginal probability distributions of X and Y.
+
+Let's obtain the row sums to get the marginal P(X) for the high, med, and low writing scores. We do the same to the columns to get the marginal P(Y) for high, med, and low math scores.
+```{r}
+rowSums(final_discrete_joint)
+colSums(final_discrete_joint)
+```
+
+### c) Calculate the conditional probability distribution of X given a particular value of Y = y.
+Let's compute the probability of (X = high, med, low) writing test scores given (Y = high, med, low) math scores.
+P(X = high, med, low | Y = high) = P(x, y) / P(y). From item b, we know that P(y = high) = 0.193.
+We'd be looking at:
+- P(X = high, Y = high | Y = high)
+- P(X = med, Y = high | Y = high)
+- P(X = low, Y = high | Y = high)
+```{r}
+# P(X = high | Y = high)
+cond_both_high <- 0.127 / 0.193
+cond_high_m_med_w <- 0.066 / 0.193
+cond_high_m_low_w <- 0 / 0.193
+
+cond_y_high <- c(cond_both_high, cond_high_m_med_w, cond_high_m_low_w)
+cond_y_high
+```
+
+Do the same for P(X | Y = med), P(Y = med) = 0.484:
+```{r}
+cond_med_m_high_w <- 0.105 /0.484
+cond_both_med <- 0.312 / 0.484
+cond_med_m_low_w <- 0.067 / 0.484
+
+cond_y_med <- c(cond_med_m_high_w, cond_both_med, cond_med_m_low_w)
+cond_y_med
+```
+
+And for P(X | Y = low), P(Y = low) = 0.323:
+```{r}
+cond_low_m_high_w <- 0.003 /0.323
+cond_low_med <- 0.106 / 0.323
+cond_both_low <- 0.214 / 0.323
+
+cond_y_low <- c(cond_low_m_high_w, cond_low_med, cond_both_low)
+cond_y_low
+```
+
+We check if their sums = 1
+```{r}
+#High Math
+cond_both_high + cond_high_m_med_w + cond_high_m_low_w
+
+# Med Math
+cond_med_m_high_w + cond_both_med + cond_med_m_low_w
+
+#Low Math
+cond_low_m_high_w + cond_low_med + cond_both_low
+```
+
+### d) Interpret the conditional distribution and explain how the distribution of X changes, or remains unchanged, when conditioned on Y = y. 
+
+The conditional distributions of X vary widely for each given Y value. Generally, higher writing scores mean higher math scores.
+
+- With no conditioning, P(X = high) is only 0.193, but when given a high writing score, P (X = high | Y = high) is 0.540.
+- Given low writing scores, only 9.29% of students had high scores.
+
+In all the conditional distributions, majority of X's values followed the given values of Y (for example, given low math scores, writing scores also tend to be low).
+
+Conclusion: Writing scores and Math scores show direct association with one another and are not independent.
+
+# Part 4. Conditional Distributions – Continuous Case
+
+### a) Identify two continuous random variables X and Y. Describe their distributions or the characteristics of the observed data.
+
+We'll reuse the data from Part 1. X is still Distance_Ran_4_Weeks and Y is still Marathon_Time, the dataset contains 87 observations.
+
+- X:
+Describing the data and the distribution:
+```{r}
+summary(Distance_Ran_4_Weeks)
+var(Distance_Ran_4_Weeks)
+e1071::skewness(Distance_Ran_4_Weeks)
+shapiro.test(Distance_Ran_4_Weeks)
+```
+Since p < 0.05, the data does not follow a normal distribution. Skewness is roughly 0.72, therefore data is right-skewed.
+
+- Y:
+Describing the data and the distribution:
+```{r}
+summary(Marathon_Time)
+var(Marathon_Time)
+e1071::skewness(Marathon_Time)
+shapiro.test(Marathon_Time)
+```
+
+Here, p > 0.05, so it follows a normal distribution. Skewness is approximately -0.10, indicating a slight left-skew.
+
+Let's also visualize the data to support our descriptions:
+```{r}
+hist(Distance_Ran_4_Weeks, breaks = 50)
+boxplot(Distance_Ran_4_Weeks)
+hist(Marathon_Time, breaks = 50)
+boxplot(Marathon_Time)
+```
+
+### b) Estimate or obtain their marginal distributions and examine their joint distribution using appropriate graphical representations.
+
+Recall the marginal distributions in Part 1:
+
+```{r}
+hist(Distance_Ran_4_Weeks, freq = FALSE, breaks = 15, col = "lightblue",
+     main = "Marginal of X", xlab = "Distance in 4 weeks (km)")
+lines(density(Distance_Ran_4_Weeks), lwd = 2)
+```
+
+```{r}
+hist(Marathon_Time, freq = FALSE, breaks = 15, col = "lightsalmon",
+     main = "Marginal of Y", xlab = "Marathon time (h)")
+lines(density(Marathon_Time), lwd = 2)
+```
+
+```{r}
+plot(Distance_Ran_4_Weeks, Marathon_Time, pch = 19, col = "steelblue",
+     xlab = "X: distance (km)", ylab = "Y: time (h)",
+     main = "Joint: scatterplot")
+abline(lm(Marathon_Time ~ Distance_Ran_4_Weeks), col = "red", lwd = 2)
+```
+
+```{r}
+jointcontour <- kde2d(Distance_Ran_4_Weeks, Marathon_Time, n = 60)
+contour(jointcontour, xlab = "X", ylab = "Y", main = "Joint density f(x,y)")
+points(Distance_Ran_4_Weeks, Marathon_Time, pch = ".", col = "gray40")
+```
+Again, there is a downward trend where the higher values of X typically mean lower values of Y.
+
+### c) Obtain an empirical conditional distribution of X given a selected value or interval of Y .
+
+Let's make intervals of Y:
+```{r}
+cut(Marathon_Time, 3)
+```
+
+Our intervals are:
+- Y <= 2.91
+- 2.91 < Y <= 3.44
+- Y > 3.44
+```{r}
+fast <- subset(joint_prob, Marathon_Time <= 2.91, select = c(Distance_Ran_4_Weeks, Marathon_Time))
+med <- subset(joint_prob, 2.91 < Marathon_Time & Marathon_Time <= 3.44, select = c(Distance_Ran_4_Weeks, Marathon_Time))
+slow <- subset(joint_prob, Marathon_Time > 3.44, select = c(Distance_Ran_4_Weeks, Marathon_Time))
+```
+
+We visualize with a histogram and density curve:
+```{r}
+hist(fast$Distance_Ran_4_Weeks, freq = FALSE, breaks = 15, col = "lightsalmon",
+     main = "Y <= 2.91", xlab = "Distance Ran in 4 Weeks (km)")
+lines(density(fast$Distance_Ran_4_Weeks), lwd = 2)
+```
+
+```{r}
+hist(med$Distance_Ran_4_Weeks, freq = FALSE, breaks = 15, col = "lightsalmon",
+     main = "2.91 < Y <= 3.44", xlab = "Distance Ran in 4 Weeks (km)")
+lines(density(med$Distance_Ran_4_Weeks), lwd = 2)
+```
+
+```{r}
+hist(slow$Distance_Ran_4_Weeks, freq = FALSE, breaks = 15, col = "lightsalmon",
+     main = "Y > 3.44", xlab = "Distance Ran in 4 Weeks (km)")
+lines(density(slow$Distance_Ran_4_Weeks), lwd = 2)
+```
+
+### d) Interpret the results and explain how conditioning on Y affects the distribution of X. Relate your findings to the conditional density function:
+
+- The center moves a lot with Y. Based on the density curves, fast runners usually ran around 330 km, medium-speed runners usually ran around 250 km, and slow runners usually around 180 - 220 km. 
+- The data spread also varies across the intervals. The slow runners' density is clearly right-skewed, while the fast and mid runners are more evenly distributed in density.
+
+Relating to the conditional density function f_{X|Y}(x|y) = f_{X,Y}(x,y)/f_Y(y):
+We established in Part 1 that these two variables are not independent. So, f_{X,Y} is not equal to (f_X)(f_Y). Therefore, the conditional density function cannot cancel out to f_X(x).
+
+# Conclusion
+
+We have corroborated the theoretical principles and formulas discussed in Modules 6 and 7 by examining both real world data and simulations.
+
+# References:
+
+- Girardi, A. (2016). Marathon time Predictions. Kaggle. https://www.kaggle.com/datasets/girardi69/marathon-time-predictions
+
+- Tribedi, S. (2022). How the Student's Test Scores are affected. Kaggle. https://www.kaggle.com/datasets/sanutribedi/how-the-students-test-scores-are-affected
